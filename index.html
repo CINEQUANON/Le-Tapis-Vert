@@ -1182,7 +1182,7 @@ let refreshToken = null;
 // ===== LISTE DES ASSOCIATIONS ESSEC =====
 const ASSOCIATIONS_ESSEC = [
   "180 DC Consulting Club ESSEC","ALMA","AVE","AYUDA","BBA ESSEC & COM","BDA","BDE BACHELOR ACT","BDE BBA",
-  "BDE GE Santana","BDE IMHI","BDE MS","BDS","Berliner Ground","Bosphore ESSEC","Bureau des Jeux (BDJ)",
+  "BDE GE Azzurra","BDE IMHI","BDE MS","BDS","Berliner Ground","Bosphore ESSEC","Bureau des Jeux (BDJ)",
   "CHEER UP","Chez Maurice","Cine qua non","Club Aviron ESSEC","Comedia dell'ESSEC","Delta","DROM COM ESSEC",
   "EDI","Elyxir","EMH","Enactus","ESE","ESSEC Asia Society","ESSEC Africa Society","ESSEC Basketball Club",
   "ESSEC Capital Investments","Essec Cavalier","ESSEC Cheerleading","ESSEC Chine","ESSEC Club of Economics (ECE)",
@@ -1198,9 +1198,13 @@ const ASSOCIATIONS_ESSEC = [
   "SEA ESSEC AND SUN","Ski Club","Solex'ec","Tech Bridge Africa","Tous à Bord","Tuong Laï","UN'ESSEC","UTOPIA","Wave"
 ];
 
+// Associations renommées : les comptes créés avec l'ancien nom affichent le nouveau.
+const ASSOCIATION_RENAMES = { "BDE GE Santana": "BDE GE Azzurra" };
+
 // Logos des associations, extraits du Guide des associations ESSEC 2026-2027.
 // Affichés en haut de la page à la place du nom ; une association absente de cette liste garde son nom en texte.
 const ASSOCIATION_LOGOS = {
+  "BDE GE Azzurra": "logos/bde-ge-azzurra.webp",
   "180 DC Consulting Club ESSEC": "logos/180-dc-consulting-club-essec.webp",
   "ALMA": "logos/alma.webp",
   "AVE": "logos/ave.webp",
@@ -1324,7 +1328,7 @@ function saveSession(session) {
   accessToken = session.access_token;
   refreshToken = session.refresh_token;
   const meta = (session.user && session.user.user_metadata) || {};
-  currentUser = { id: session.user.id, email: session.user.email, association: meta.association || '', onboarding_done: !!meta.onboarding_done };
+  currentUser = { id: session.user.id, email: session.user.email, association: ASSOCIATION_RENAMES[meta.association] || meta.association || '', onboarding_done: !!meta.onboarding_done };
   localStorage.setItem('sb_session', JSON.stringify({ access_token: accessToken, refresh_token: refreshToken, user: currentUser }));
 }
 
