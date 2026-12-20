@@ -411,6 +411,7 @@ header nav .help-menu button.active { background: var(--vert-pale); color: var(-
 .auth-input:focus { border-color: var(--vert); box-shadow: 0 0 0 3px rgba(26,107,58,0.1); }
 select.auth-input { background-color: white; cursor: pointer; appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' stroke='%236b7a6f' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 34px; }
 .auth-field-label { font-size: 11px; font-weight: 700; color: var(--gris); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px; display: block; }
+.association-logo { height: 34px; width: auto; max-width: 110px; object-fit: contain; background: white; padding: 2px; border-radius: 7px; display: block; }
 .association-badge { font-size: 11px; background: var(--vert-pale); color: var(--vert-fonce); border: 1px solid #b8dfc9; padding: 3px 9px; border-radius: 20px; font-weight: 600; white-space: nowrap; }
 .btn-auth { width: 100%; padding: 13px; background: var(--vert); color: white; border: none; border-radius: var(--radius-sm); font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 4px; transition: all 0.15s var(--ease); box-shadow: 0 4px 12px rgba(26,107,58,0.3); }
 .btn-auth:hover { background: var(--vert-clair); transform: translateY(-1px); box-shadow: 0 6px 16px rgba(26,107,58,0.35); }
@@ -656,6 +657,7 @@ select.auth-input { background-color: white; cursor: pointer; appearance: none; 
       </div>
     </div>
     <div class="user-bar">
+      <img class="association-logo" id="userAssociationLogo" alt="" style="display:none" onerror="this.style.display='none'; const b=document.getElementById('userAssociation'); if (currentUser && currentUser.association) { b.textContent=currentUser.association; b.style.display='inline-block'; }"/>
       <span class="association-badge" id="userAssociation" style="display:none"></span>
       <span class="user-nom" id="userEmail"></span>
       <button class="btn-logout" onclick="logout()">Déconnexion</button>
@@ -1180,7 +1182,7 @@ let refreshToken = null;
 // ===== LISTE DES ASSOCIATIONS ESSEC =====
 const ASSOCIATIONS_ESSEC = [
   "180 DC Consulting Club ESSEC","ALMA","AVE","AYUDA","BBA ESSEC & COM","BDA","BDE BACHELOR ACT","BDE BBA",
-  "BDE GE Santana","BDE IMHI","BDE MS","BDS","Berliner Ground","Bosphore ESSEC","Bureau des Jeux (BDJ)",
+  "BDE GE Azzurra","BDE IMHI","BDE MS","BDS","Berliner Ground","Bosphore ESSEC","Bureau des Jeux (BDJ)",
   "CHEER UP","Chez Maurice","Cine qua non","Club Aviron ESSEC","Comedia dell'ESSEC","Delta","DROM COM ESSEC",
   "EDI","Elyxir","EMH","Enactus","ESE","ESSEC Asia Society","ESSEC Africa Society","ESSEC Basketball Club",
   "ESSEC Capital Investments","Essec Cavalier","ESSEC Cheerleading","ESSEC Chine","ESSEC Club of Economics (ECE)",
@@ -1195,6 +1197,119 @@ const ASSOCIATIONS_ESSEC = [
   "POLO MARCO","RACE","Raid ESSEC","RESCU'ESSEC","Rêve fm","Run'ESSEC","SABL'ESSEC","SALAM ESSEC","ScoolandCo",
   "SEA ESSEC AND SUN","Ski Club","Solex'ec","Tech Bridge Africa","Tous à Bord","Tuong Laï","UN'ESSEC","UTOPIA","Wave"
 ];
+
+// Associations renommées : les comptes créés avec l'ancien nom affichent le nouveau.
+const ASSOCIATION_RENAMES = { "BDE GE Santana": "BDE GE Azzurra" };
+
+// Logos des associations, extraits du Guide des associations ESSEC 2026-2027.
+// Affichés en haut de la page à la place du nom ; une association absente de cette liste garde son nom en texte.
+const ASSOCIATION_LOGOS = {
+  "BDE GE Azzurra": "logos/bde-ge-azzurra.webp",
+  "180 DC Consulting Club ESSEC": "logos/180-dc-consulting-club-essec.webp",
+  "ALMA": "logos/alma.webp",
+  "AVE": "logos/ave.webp",
+  "AYUDA": "logos/ayuda.webp",
+  "BBA ESSEC & COM": "logos/bba-essec-com.webp",
+  "BDA": "logos/bda.webp",
+  "BDE BACHELOR ACT": "logos/bde-bachelor-act.webp",
+  "BDE BBA": "logos/bde-bba.webp",
+  "BDE IMHI": "logos/bde-imhi.webp",
+  "BDE MS": "logos/bde-ms.webp",
+  "BDS": "logos/bds.webp",
+  "Berliner Ground": "logos/berliner-ground.webp",
+  "Bosphore ESSEC": "logos/bosphore-essec.webp",
+  "Bureau des Jeux (BDJ)": "logos/bureau-des-jeux-bdj.webp",
+  "CHEER UP": "logos/cheer-up.webp",
+  "Chez Maurice": "logos/chez-maurice.webp",
+  "Cine qua non": "logos/cine-qua-non.webp",
+  "Club Aviron ESSEC": "logos/club-aviron-essec.webp",
+  "Comedia dell'ESSEC": "logos/comedia-dell-essec.webp",
+  "Delta": "logos/delta.webp",
+  "DROM COM ESSEC": "logos/drom-com-essec.webp",
+  "EDI": "logos/edi.webp",
+  "Elyxir": "logos/elyxir.webp",
+  "EMH": "logos/emh.webp",
+  "Enactus": "logos/enactus.webp",
+  "ESE": "logos/ese.webp",
+  "ESSEC Asia Society": "logos/essec-asia-society.webp",
+  "ESSEC Africa Society": "logos/essec-africa-society.webp",
+  "ESSEC Basketball Club": "logos/essec-basketball-club.webp",
+  "ESSEC Capital Investments": "logos/essec-capital-investments.webp",
+  "Essec Cavalier": "logos/essec-cavalier.webp",
+  "ESSEC Cheerleading": "logos/essec-cheerleading.webp",
+  "ESSEC Chine": "logos/essec-chine.webp",
+  "ESSEC Club of Economics (ECE)": "logos/essec-club-of-economics-ece.webp",
+  "ESSEC CLUB ROTARACT": "logos/essec-club-rotaract.webp",
+  "ESSEC Consulting Club (ECC)": "logos/essec-consulting-club-ecc.webp",
+  "ESSEC DANCE CREW": "logos/essec-dance-crew.webp",
+  "Essec et Bab": "logos/essec-et-bab.webp",
+  "ESSEC Football Club": "logos/essec-football-club.webp",
+  "ESSEC ICI": "logos/essec-capital-investments.webp",
+  "ESSEC India": "logos/essec-india.webp",
+  "Essec Initiatives": "logos/essec-initiatives.webp",
+  "ESSEC Israël": "logos/essec-israel.webp",
+  "ESSEC Italian Society": "logos/essec-italian-society.webp",
+  "Essec Junior Developpement": "logos/essec-junior-developpement.webp",
+  "ESSEC Live": "logos/essec-live.webp",
+  "ESSEC Maroc": "logos/essec-maroc.webp",
+  "ESSEC Rugby team (ERT)": "logos/essec-rugby-team-ert.webp",
+  "ESSEC Russie": "logos/essec-russie.webp",
+  "ESSEC Student Media": "logos/essec-student-media.webp",
+  "ESSEC Transaction": "logos/essec-transaction.webp",
+  "Essec Voile": "logos/essec-voile.webp",
+  "Eureka ESSEC": "logos/eureka-essec.webp",
+  "Extrem": "logos/extrem.webp",
+  "FLS ESSEC": "logos/fls-essec.webp",
+  "Foy's": "logos/foy-s.webp",
+  "Genius ESSEC": "logos/genius-essec.webp",
+  "Gran turismo ESSEC": "logos/gran-turismo-essec.webp",
+  "H20": "logos/h20.webp",
+  "HeforShe": "logos/heforshe.webp",
+  "HOLAESSEC": "logos/holaessec.webp",
+  "IES": "logos/ies.webp",
+  "IHMI Traiteur": "logos/ihmi-traiteur.webp",
+  "JAM ESSEC": "logos/jam-essec.webp",
+  "Junior ESSEC": "logos/junior-essec.webp",
+  "Junior IMHI Consulting": "logos/junior-imhi-consulting.webp",
+  "KOP ESSEC": "logos/kop-essec.webp",
+  "Kryptosphere ESSEC": "logos/kryptosphere-essec.webp",
+  "Label Sauce": "logos/label-sauce.webp",
+  "Le dernier métro (LDM)": "logos/le-dernier-metro-ldm.webp",
+  "LE LAB": "logos/le-lab.webp",
+  "LE POOL": "logos/le-pool.webp",
+  "Le Shamrock": "logos/le-shamrock.webp",
+  "LEX ESSEC": "logos/lex-essec.webp",
+  "Les Mardis de l'ESSEC": "logos/les-mardis-de-l-essec.webp",
+  "LinkESSEC": "logos/linkessec.webp",
+  "Melt": "logos/melt.webp",
+  "Mission Potosi": "logos/mission-potosi.webp",
+  "Modessec": "logos/modessec.webp",
+  "Musical": "logos/musical.webp",
+  "Noir sur Blanc": "logos/noir-sur-blanc.webp",
+  "NOISE": "logos/noise.webp",
+  "PAO Bang": "logos/pao-bang.webp",
+  "PEAK": "logos/peak.webp",
+  "Pèlessec": "logos/pelessec.webp",
+  "Plaidessec": "logos/plaidessec.webp",
+  "Plongessec": "logos/plongessec.webp",
+  "POLO MARCO": "logos/polo-marco.webp",
+  "RACE": "logos/race.webp",
+  "Raid ESSEC": "logos/raid-essec.webp",
+  "RESCU'ESSEC": "logos/rescu-essec.webp",
+  "Rêve fm": "logos/reve-fm.webp",
+  "Run'ESSEC": "logos/run-essec.webp",
+  "SABL'ESSEC": "logos/sabl-essec.webp",
+  "SALAM ESSEC": "logos/salam-essec.webp",
+  "ScoolandCo": "logos/scoolandco.webp",
+  "SEA ESSEC AND SUN": "logos/sea-essec-and-sun.webp",
+  "Ski Club": "logos/ski-club.webp",
+  "Solex'ec": "logos/solex-ec.webp",
+  "Tous à Bord": "logos/tous-a-bord.webp",
+  "Tuong Laï": "logos/tuong-lai.webp",
+  "UN'ESSEC": "logos/un-essec.webp",
+  "UTOPIA": "logos/utopia.webp",
+  "Wave": "logos/wave.webp"
+};
 
 function populateAssociationSelect() {
   const sel = document.getElementById('authAssociation');
@@ -1213,7 +1328,7 @@ function saveSession(session) {
   accessToken = session.access_token;
   refreshToken = session.refresh_token;
   const meta = (session.user && session.user.user_metadata) || {};
-  currentUser = { id: session.user.id, email: session.user.email, association: meta.association || '', onboarding_done: !!meta.onboarding_done };
+  currentUser = { id: session.user.id, email: session.user.email, association: ASSOCIATION_RENAMES[meta.association] || meta.association || '', onboarding_done: !!meta.onboarding_done };
   localStorage.setItem('sb_session', JSON.stringify({ access_token: accessToken, refresh_token: refreshToken, user: currentUser }));
 }
 
@@ -3586,8 +3701,21 @@ async function enterApp() {
   document.getElementById('appRoot').style.display = 'block';
   document.getElementById('userEmail').textContent = currentUser.email;
   const assocBadge = document.getElementById('userAssociation');
+  const assocLogo = document.getElementById('userAssociationLogo');
+  const logoSrc = currentUser.association ? ASSOCIATION_LOGOS[currentUser.association] : null;
+  if (assocLogo) {
+    if (logoSrc) {
+      assocLogo.src = logoSrc;
+      assocLogo.alt = currentUser.association;
+      assocLogo.title = currentUser.association;
+      assocLogo.style.display = 'block';
+    } else {
+      assocLogo.removeAttribute('src');
+      assocLogo.style.display = 'none';
+    }
+  }
   if (assocBadge) {
-    if (currentUser.association) {
+    if (currentUser.association && !logoSrc) {
       assocBadge.textContent = currentUser.association;
       assocBadge.style.display = 'inline-block';
     } else {
