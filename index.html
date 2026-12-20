@@ -237,6 +237,16 @@ header nav button.active { background: var(--vert); color: white; box-shadow: 0 
 .item-row-name { font-size: 12px; font-weight: 600; }
 .item-row-name small { font-weight: 400; color: var(--gris); display: block; font-size: 10px; }
 .item-row-qty { font-size: 12px; }
+.item-qty-edit { width: 100%; max-width: 96px; padding: 5px 7px; border: 1.5px solid var(--bordure); border-radius: var(--radius-sm); font-size: 12px; font-weight: 600; text-align: right; outline: none; background: white; transition: all 0.15s var(--ease); }
+.item-qty-edit:hover { border-color: var(--vert-clair); }
+.item-qty-edit:focus { border-color: var(--vert); box-shadow: 0 0 0 3px rgba(26,107,58,0.1); }
+/* Récapitulatif des postes déjà saisis, sous chaque rubrique de recherche */
+.section-recap { margin-top: 12px; border-top: 1px dashed var(--bordure); padding-top: 10px; }
+.section-recap-head { font-size: 11px; font-weight: 700; color: var(--gris); margin-bottom: 6px; display: flex; justify-content: space-between; }
+.section-recap-row { display: grid; grid-template-columns: 1fr 96px auto auto; gap: 8px; align-items: center; padding: 4px 0; font-size: 12px; }
+.section-recap-row .recap-label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.section-recap-row .recap-unit { font-size: 11px; color: var(--gris); min-width: 34px; }
+.section-recap-row .recap-co2 { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .item-row-unit { font-size: 11px; color: var(--gris); }
 .item-row-co2 { font-size: 12px; font-weight: 700; color: var(--ardoise); font-variant-numeric: tabular-nums; }
 .item-row-actions { display: flex; gap: 4px; justify-content: flex-end; }
@@ -418,7 +428,10 @@ select.auth-input { background-color: white; cursor: pointer; appearance: none; 
 
 /* TOAST */
 .toast { position: fixed; bottom: 22px; right: 22px; background: var(--ardoise); color: white; padding: 11px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; z-index: 300; transform: translateY(80px); opacity: 0; transition: all 0.32s var(--ease); box-shadow: var(--shadow-md); }
-.toast.show { transform: translateY(0); opacity: 1; }
+.toast { pointer-events: none; display: flex; align-items: center; gap: 14px; }
+.toast.show { transform: translateY(0); opacity: 1; pointer-events: auto; }
+.toast-action { background: rgba(255,255,255,0.18); color: white; border: 1px solid rgba(255,255,255,0.45); border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.toast-action:hover { background: rgba(255,255,255,0.3); }
 .toast.green { background: var(--vert); }
 
 /* COLORS FOR DONUT */
@@ -1328,11 +1341,24 @@ function importData(e) {
   };
   reader.readAsText(file);
 }
-function showToast(msg, green) {
+let toastTimer = null;
+function showToast(msg, green, action) {
+  // action (optionnel) : { label: 'Annuler', run: fn } — affiche un bouton dans le toast
   const t = document.getElementById('toast');
-  t.textContent = msg;
+  t.textContent = '';
+  const span = document.createElement('span');
+  span.textContent = msg;
+  t.appendChild(span);
+  if (action) {
+    const b = document.createElement('button');
+    b.className = 'toast-action';
+    b.textContent = action.label;
+    b.addEventListener('click', () => { clearTimeout(toastTimer); t.className = 'toast'; action.run(); });
+    t.appendChild(b);
+  }
   t.className = 'toast show' + (green ? ' green' : '');
-  setTimeout(() => t.className = 'toast', 2600);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = 'toast', action ? 6000 : 2600);
 }
 const COLORS = ['#1a6b3a','#3d6d9e','#b8894f','#7c5c8f','#a8514a','#2f8f7a','#8a7a3f','#57687a','#5c8a5a','#9c6b6b','#4a7f96','#6f5f8f'];
 
@@ -1820,12 +1846,21 @@ function switchTab(tab) {
 }
 
 // ===== EVENT DETAIL =====
+let lastRenderedView = '';
 function renderEventDetail() {
   const ev = events.find(e => e.id === currentEventId);
   if (!ev) return;
   const detail = document.getElementById('eventDetail');
   if (!detail) return;
   detail.style.display = 'block';
+  // Si on ré-affiche le même événement et le même onglet (ajout, suppression, modification d'un poste),
+  // on garde la position de défilement au lieu de remonter en haut de la page.
+  const viewKey = currentEventId + '|' + currentTab;
+  const keepScroll = viewKey === lastRenderedView;
+  lastRenderedView = viewKey;
+  const mainEl = document.getElementById('mainContent');
+  const savedMainScroll = mainEl ? mainEl.scrollTop : 0;
+  const savedWinScroll = window.scrollY;
 
   const total = totalCO2(ev);
   const items = ev.items || [];
@@ -1864,6 +1899,10 @@ function renderEventDetail() {
     </div>
     ${tabContent}
   `;
+  if (keepScroll) {
+    if (mainEl) mainEl.scrollTop = savedMainScroll;
+    window.scrollTo(0, savedWinScroll);
+  }
   selectedItem = null;
   currentCat = '';
   setTimeout(() => {
@@ -2270,7 +2309,7 @@ function renderListe(ev, items, total) {
               ${it.essec ? '<span class="pill pill-essec">ESSEC</span>' : ''}
               <small>${it.categorie.split(' > ').slice(0,2).join(' › ')}</small>
             </div>
-            <div class="item-row-qty">${it.quantite.toLocaleString('fr-FR')}</div>
+            <div class="item-row-qty">${qtyEditInput(ev.id, idx, it)}</div>
             <div class="item-row-unit">${it.input_unit}</div>
             <div class="item-row-co2 ${co2Color(it.co2_total)}">${formatCO2(it.co2_total)}</div>
             <div class="item-row-actions">
@@ -2349,8 +2388,42 @@ function renderScopedSearchSection(sectionId, title, subtitle, placeholder, show
         <button class="btn-add" onclick="addItemToEventScoped('${sectionId}')">+ Ajouter</button>
         <button class="btn-cancel-sel" onclick="cancelSelectionScoped('${sectionId}')">${icon('x',14)}</button>
       </div>
+      ${renderSectionRecap(sectionId)}
     </div>
   `;
+}
+// Postes déjà ajoutés depuis cette rubrique (les postes portent la rubrique de saisie dans it.section).
+function renderSectionRecap(sectionId) {
+  const ev = events.find(e => e.id === currentEventId);
+  if (!ev) return '';
+  const rows = (ev.items || []).map((it, idx) => ({ it, idx })).filter(r => r.it.section === sectionId);
+  if (!rows.length) return '';
+  const sub = rows.reduce((s, r) => s + r.it.co2_total, 0);
+  return `<div class="section-recap">
+    <div class="section-recap-head"><span>Déjà saisi : ${rows.length} poste${rows.length > 1 ? 's' : ''}</span><span>${formatCO2(sub)}</span></div>
+    ${rows.map(({ it, idx }) => `<div class="section-recap-row">
+      <div class="recap-label" title="${escapeAttr(it.label)}">${escapeHtml(it.label)}</div>
+      ${qtyEditInput(ev.id, idx, it)}
+      <div class="recap-unit">${it.input_unit}</div>
+      <div style="display:flex;align-items:center;justify-content:flex-end;gap:4px">
+        <span class="recap-co2">${formatCO2(it.co2_total)}</span>
+        <button class="btn-del" onclick="removeItem('${ev.id}',${idx})" title="Supprimer" aria-label="Supprimer ${escapeAttr(it.label)}">${icon('x',12)}</button>
+      </div>
+    </div>`).join('')}
+  </div>`;
+}
+function escapeHtml(str) {
+  return String(str == null ? '' : str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function escapeAttr(str) {
+  return escapeHtml(str).replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+// Champ de quantité modifiable directement dans les listes.
+function qtyEditInput(evId, idx, it) {
+  const step = /km/i.test(it.input_unit) ? '1' : 'any';
+  return `<input type="number" class="item-qty-edit" id="qtyEdit_${idx}" value="${it.quantite}" min="0" step="${step}" inputmode="decimal"
+    aria-label="Quantité pour ${escapeAttr(it.label)} (${escapeAttr(it.input_unit)})"
+    onchange="setItemQty('${evId}',${idx},this.value)" onkeydown="if(event.key==='Enter')this.blur()" />`;
 }
 function onSearchScoped(sectionId, val) {
   const st = ensureSearchState(sectionId);
@@ -2374,12 +2447,21 @@ function performSearchScoped(sectionId) {
   const list = document.getElementById('results_'+sectionId);
   if (!list) return;
   const qRaw = document.getElementById('search_'+sectionId)?.value || '';
-  const query = qRaw.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  const query = normalizeSearch(qRaw);
+  const words = query.split(' ').filter(Boolean);
   let results = DB;
   if (allowed) results = results.filter(i => allowed.includes(i.rubrique_id));
   if (st.currentCat) results = results.filter(i => i.rubrique_id === st.currentCat);
-  if (query.length >= 1) results = results.filter(i => (i.label+' '+i.tags+' '+i.categorie).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').includes(query));
-  if (query.length < 1 && !st.currentCat) { list.classList.remove('visible'); return; }
+  if (words.length) {
+    // Chaque mot doit apparaître (dans n'importe quel ordre, ponctuation ignorée) ;
+    // les éléments dont le nom correspond le mieux remontent en tête.
+    results = results
+      .filter(i => words.every(w => searchHaystack(i).includes(w)))
+      .map(i => ({ i, score: searchScore(i, query, words) }))
+      .sort((a, b) => a.score - b.score || a.i.label.length - b.i.label.length)
+      .map(r => r.i);
+  }
+  if (!words.length && !st.currentCat) { list.classList.remove('visible'); return; }
   results = results.slice(0, 80);
   list.classList.add('visible');
   if (!results.length) { list.innerHTML = '<div class="no-results">Aucun résultat — essayez la recherche libre "Autres" ou la saisie manuelle plus bas</div>'; return; }
@@ -2397,6 +2479,28 @@ function performSearchScoped(sectionId) {
       </div>
     </div>`;
   }).join('');
+}
+function normalizeSearch(str) {
+  return String(str || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function searchHaystack(item) {
+  if (item._hay === undefined) {
+    item._hayLabel = ' ' + normalizeSearch(item.label) + ' ';
+    item._hay = item._hayLabel + normalizeSearch(item.tags) + ' ' + normalizeSearch(item.categorie) + ' ';
+  }
+  return item._hay;
+}
+function searchScore(item, query, words) {
+  searchHaystack(item);
+  const label = item._hayLabel;
+  if (label.trim() === query) return 0;                       // nom identique
+  if (label.startsWith(' ' + query)) return 1;                // nom qui commence par la recherche
+  if (label.includes(' ' + query)) return 2;                  // expression exacte dans le nom
+  if (words.every(w => label.includes(' ' + w))) return 3;    // tous les mots en début de mot du nom
+  if (words.every(w => label.includes(w))) return 4;          // tous les mots dans le nom
+  return 5;                                                    // trouvé via catégorie ou mots-clés
 }
 function selectItemScoped(sectionId, idx) {
   const st = ensureSearchState(sectionId);
@@ -2443,28 +2547,47 @@ function addItemToEventScoped(sectionId) {
   ev.items.push({
     label: st.selectedItem.label, categorie: st.selectedItem.categorie, rubrique: st.selectedItem.rubrique,
     rubrique_id: st.selectedItem.rubrique_id, unite: st.selectedItem.unite, input_unit: st.selectedItem.input_unit,
-    co2_par_unite: st.selectedItem.co2_par_unite, quantite: qty, co2_total: qty * st.selectedItem.co2_par_unite
+    co2_par_unite: st.selectedItem.co2_par_unite, quantite: qty, co2_total: qty * st.selectedItem.co2_par_unite,
+    section: sectionId
   });
   saveEvents(currentEventId);
   showToast(st.selectedItem.label + ' ajouté !', true);
   cancelSelectionScoped(sectionId);
   renderEventDetail();
   renderSidebar();
+  // Prêt pour la saisie suivante dans la même rubrique, sans faire sauter la page
+  const s = document.getElementById('search_'+sectionId);
+  if (s) s.focus({ preventScroll: true });
 }
 
 function removeItem(evId, idx) {
   const ev = events.find(e => e.id===evId); if(!ev) return;
-  const name = ev.items[idx].label;
-  ev.items.splice(idx,1); saveEvents(evId); showToast(name+' supprimé'); renderEventDetail(); renderSidebar();
+  const removed = ev.items[idx];
+  if (!removed) return;
+  ev.items.splice(idx,1); saveEvents(evId); renderEventDetail(); renderSidebar();
+  showToast(removed.label + ' supprimé', false, { label: 'Annuler', run: () => {
+    const evNow = events.find(e => e.id===evId); if (!evNow) return;
+    evNow.items.splice(Math.min(idx, evNow.items.length), 0, removed);
+    saveEvents(evId);
+    if (currentEventId === evId) renderEventDetail();
+    renderSidebar();
+    showToast(removed.label + ' rétabli', true);
+  }});
 }
 
 function editItem(evId, idx) {
+  // Le crayon place le curseur dans le champ de quantité de la ligne
+  const input = document.getElementById('qtyEdit_' + idx);
+  if (input) { input.focus(); input.select(); }
+}
+function setItemQty(evId, idx, raw) {
   const ev = events.find(e => e.id===evId); if(!ev) return;
   const it = ev.items[idx]; if(!it) return;
-  const raw = prompt('Modifier la quantité pour « ' + it.label + ' » (' + it.input_unit + ') :', it.quantite);
-  if (raw === null) return; // annulé
   const qty = parseFloat(String(raw).replace(',', '.'));
-  if (!qty || qty <= 0) { showToast('Quantité invalide'); return; }
+  if (!qty || qty <= 0) { showToast('Quantité invalide'); renderEventDetail(); return; }
+  if (qty === it.quantite) return;
+  // co2_par_unite est déjà exprimé dans l'unité de saisie (ex. kgCO₂e/L pour les boissons) :
+  // la conversion kg → L faite au chargement de la base reste donc valable.
   it.quantite = qty;
   it.co2_total = qty * it.co2_par_unite;
   saveEvents(evId);
